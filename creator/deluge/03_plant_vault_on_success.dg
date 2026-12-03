@@ -1,0 +1,11 @@
+// =====================================================================
+// Plant_Vault -> Created or Edited -> On success
+// Every save of a vault record pushes its masked version to Commerce.
+// =====================================================================
+thisapp.syncNode(input.ID);
+
+// One-off backfill for records that were imported before this workflow existed:
+// create a temporary "Function" button or schedule that runs
+//   for each p in JollyRx_Plant_Vault[ID != 0] { thisapp.syncNode(p.ID); }
+// (CSV imports do not run On-success workflows unless you tick the
+//  "Execute workflows" option in the import wizard.)

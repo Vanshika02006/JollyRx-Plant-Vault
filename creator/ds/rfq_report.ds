@@ -1,0 +1,100 @@
+list All_Rfq_Inquiries
+{
+	displayName = "RFQ Inbox"
+	show all rows from RFQ_Inquiry  [ID != 0]
+	(
+		Added_Time as "Received"
+		Node_ID as "Node ID"
+		Buyer_Name as "Buyer Name"
+		Email
+		Target_Quantity as "Target Quantity"
+		MOQ_Check as "MOQ Check"
+		Plant.Real_Plant_Name as "Plant (internal)"
+		Status
+		Source
+	)
+
+	quickview
+	(
+		layout
+		(
+			datablock1
+			(
+				layout type = -1
+				title = "Overview"
+				fields
+				(
+					Added_Time as "Received"
+					Node_ID as "Node ID"
+					Buyer_Name as "Buyer Name"
+					Email
+					Target_Quantity as "Target Quantity"
+					MOQ_Check as "MOQ Check"
+					Plant.Real_Plant_Name as "Plant (internal)"
+					Status
+				)
+			)
+		)
+			menu
+			(
+				header
+				(
+					Edit 
+					Duplicate 
+					Delete 
+				)
+			record
+			(
+				Edit 
+				Duplicate 
+				Delete 
+    		)
+			)
+    	action
+    	(
+			on click
+			(
+				View Record 
+    		)
+			on right click
+			(
+				Edit 
+				Delete 
+				Duplicate 
+				View Record 
+    		)
+     	)
+	)
+	detailview
+	(
+		layout
+		(
+			datablock1
+			(
+				layout type = -2
+				title = "RFQ"
+				fields
+				(
+					Added_Time as "Received"
+					Node_ID as "Node ID"
+					Buyer_Name as "Buyer Name"
+					Email
+					Target_Quantity as "Target Quantity"
+					MOQ_Check as "MOQ Check"
+					Plant.Real_Plant_Name as "Plant (internal)"
+					Source
+					Status
+				)
+			)
+		)
+			menu
+			(
+				header
+				(
+					Edit 
+					Duplicate 
+					Delete 
+				)
+			)
+	)
+}

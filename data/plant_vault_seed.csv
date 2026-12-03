@@ -1,0 +1,4 @@
+Real_Plant_Name,Factory_Address,License_No,Node_ID,Molecule,Dosage_Form,Certification,MOQ,MOQ_Unit
+Himgiri Lifesciences Pvt. Ltd. (FICTIONAL),"Plot 14, Fictional Pharma Park, Baddi, Himachal Pradesh 173205",HP-MFG-2024-00871-DUMMY,NODE-BD-01,Paracetamol 500 mg,Tablet,WHO-GMP,500000,tablets
+Sabarmati Formulations LLP (FICTIONAL),"Survey 221, Demo Industrial Estate, Sanand, Gujarat 382110",GJ-MFG-2023-01142-DUMMY,NODE-GJ-02,Amoxicillin 250 mg,Capsule,Schedule M,300000,capsules
+Deccan Sterile Labs Ltd. (FICTIONAL),"Unit 7, Sample Genome Valley Road, Hyderabad, Telangana 500078",TS-MFG-2022-00393-DUMMY,NODE-TG-03,Ondansetron 2 mg/ml,Injection (Ampoule),WHO-GMP,50000,ampoules

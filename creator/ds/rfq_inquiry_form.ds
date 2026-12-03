@@ -1,0 +1,100 @@
+form RFQ_Inquiry
+{
+	displayname = "RFQ Inquiry"
+	success message = "RFQ logged"
+	must have Node_ID
+	(
+		displayname = "Node ID"
+		type = text
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	Plant
+	(
+		displayname = "Plant (internal link)"
+		type = picklist
+		values = JollyRx_Plant_Vault.ID
+		displayformat = [Node_ID]
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	must have Buyer_Name
+	(
+		displayname = "Buyer Name"
+		type = text
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	must have Email
+	(
+		type = email
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	must have Target_Quantity
+	(
+		displayname = "Target Quantity"
+		type = number
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	MOQ_Check
+	(
+		displayname = "MOQ Check"
+		type = text
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	Source
+	(
+		type = text
+		initial value = "Zoho Commerce storefront"
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	Status
+	(
+		type = picklist
+		values = {"New","Contacted","Quoted","Closed"}
+		initial value = "New"
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	actions
+	{
+		on add
+		{
+			submit
+			(
+   				type = submit
+   				displayname = "Submit"
+			)
+			reset
+			(
+   				type = reset
+   				displayname = "Reset"
+			)
+		}
+		on edit
+		{
+			update
+			(
+   				type = submit
+   				displayname = "Update"
+			)
+			cancel
+			(
+   				type = cancel
+   				displayname = "Cancel"
+			)
+		}
+	}
+}

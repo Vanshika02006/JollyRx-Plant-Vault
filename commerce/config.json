@@ -1,0 +1,9 @@
+{
+  "mode": "api",
+  "method": "GET",
+  "endpoint": "https://www.zohoapis.in/creator/custom/workvanshika3112/rfq_beacon?publickey=6sJS5Tav5bzXh081Pa142Q4Ya",
+  "iframeFormUrl": "",
+  "iframeNodeParam": "Node_ID",
+  "debug": false,
+  "catalogUrl": "/collections/nodes"
+}

@@ -1,0 +1,101 @@
+// =====================================================================
+// Function: logInquiry(...)  ->  exposed as a Creator CUSTOM API
+//
+// 1. Microservices -> Functions -> New Function
+//      Namespace: Default   Name: logInquiry   Return type: map
+//      Args: node_id (string), buyer_name (string), email (string), target_qty (string)
+// 2. Microservices -> Custom API -> Create
+//      Deployed twice: "RFQ Beacon" (GET, link rfq_beacon, used by the storefront)
+//      and "Log RFQ" (POST JSON). Authentication: Public Key
+//      User scope: Admin only (the function runs as the app owner)
+//      Request: map body params to the function args with the same names
+//      Response: Standard     Function: logInquiry
+//    Copy the endpoint URL. It includes ?publickey=...
+//    Paste the GET endpoint into commerce/config.json, then run node commerce/build.mjs
+//
+// Security notes
+//  * The public key can only call this one function, which can only
+//    INSERT an RFQ. It never returns plant data, so nothing confidential
+//    can be read back through it.
+//  * All inputs are validated server-side; the storefront JS is untrusted.
+// =====================================================================
+map logInquiry(string node_id, string buyer_name, string email, string target_qty)
+{
+	result = Map();
+	nodeId = ifnull(node_id,"").trim().toUpperCase();
+	name = ifnull(buyer_name,"").trim();
+	mail = ifnull(email,"").trim().toLowerCase();
+	qtyText = ifnull(target_qty,"").replaceAll("[^0-9]","");
+	// ---------- validation ----------
+	if(!nodeId.matches("^NODE-[A-Z]{2}-[0-9]{2}$"))
+	{
+		result.put("status","error");
+		result.put("message","Invalid Node ID");
+		return result;
+	}
+	if(name.length() < 2 || name.length() > 120)
+	{
+		result.put("status","error");
+		result.put("message","Buyer name is required");
+		return result;
+	}
+	if(!mail.matches("^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$"))
+	{
+		result.put("status","error");
+		result.put("message","Valid email is required");
+		return result;
+	}
+	if(qtyText == "" || qtyText.length() > 12)
+	{
+		result.put("status","error");
+		result.put("message","Target quantity must be a positive number");
+		return result;
+	}
+	qty = qtyText.toLong();
+	if(qty <= 0)
+	{
+		result.put("status","error");
+		result.put("message","Target quantity must be a positive number");
+		return result;
+	}
+	// ---------- resolve masked node -> internal plant ----------
+	plant = JollyRx_Plant_Vault[Node_ID == nodeId];
+	if(plant.count() == 0)
+	{
+		result.put("status","error");
+		result.put("message","Unknown Node ID");
+		return result;
+	}
+	moqCheck = "OK";
+	if(qty < plant.MOQ)
+	{
+		moqCheck = "Below MOQ";
+	}
+	// ---------- insert ----------
+	rfqId = insert into RFQ_Inquiry
+	[
+		Added_User=zoho.loginuser
+		Node_ID=nodeId
+		Plant=plant.ID
+		Buyer_Name=name
+		Email=mail
+		Target_Quantity=qty
+		MOQ_Check=moqCheck
+		Source="Zoho Commerce storefront"
+		Status="New"
+	];
+	// internal notification (the real plant name goes only to the admin mailbox)
+	sendmail
+	[
+		from :zoho.adminuserid
+		to :zoho.adminuserid
+		subject :"New RFQ: " + nodeId + " | " + qty + " units (" + moqCheck + ")"
+		message :"<p><b>Node:</b> " + nodeId + " &rarr; <b>" + plant.Real_Plant_Name + "</b> (internal)</p><p><b>Buyer:</b> " + name + " &lt;" + mail + "&gt;</p><p><b>Target qty:</b> " + qty + " (MOQ " + plant.MOQ + ", " + moqCheck + ")</p>"
+	]
+	// NOTE: only non-confidential info is returned to the browser
+	result.put("status","success");
+	result.put("rfq_id",rfqId.toString());
+	result.put("node_id",nodeId);
+	result.put("moq_check",moqCheck);
+	return result;
+}

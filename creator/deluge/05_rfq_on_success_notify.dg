@@ -1,0 +1,34 @@
+// =====================================================================
+// RFQ_Inquiry -> Created -> Successful form submission
+// Runs for RFQs submitted through the published form that is embedded in the
+// storefront popup. It resolves the masked Node ID to the internal plant,
+// flags MOQ, and emails the admin. Records inserted by logInquiry() already
+// have Plant set, so they are skipped here to avoid a second email.
+// =====================================================================
+if(input.Plant == null)
+{
+	nodeId = ifnull(input.Node_ID,"").trim().toUpperCase();
+	plant = JollyRx_Plant_Vault[Node_ID == nodeId];
+	if(plant.count() > 0)
+	{
+		moqCheck = "OK";
+		if(input.Target_Quantity < plant.MOQ)
+		{
+			moqCheck = "Below MOQ";
+		}
+		input.Node_ID = nodeId;
+		input.Plant = plant.ID;
+		input.MOQ_Check = moqCheck;
+		sendmail
+		[
+			from :zoho.adminuserid
+			to :zoho.adminuserid
+			subject :"New RFQ: " + nodeId + " | " + input.Target_Quantity + " units (" + moqCheck + ")"
+			message :"<p><b>Node:</b> " + nodeId + " &rarr; <b>" + plant.Real_Plant_Name + "</b> (internal)</p><p><b>Buyer:</b> " + input.Buyer_Name + " &lt;" + input.Email + "&gt;</p><p><b>Target qty:</b> " + input.Target_Quantity + " (MOQ " + plant.MOQ + ", " + moqCheck + ")</p>"
+		]
+	}
+	else
+	{
+		input.MOQ_Check = "Unknown Node ID";
+	}
+}

@@ -1,0 +1,3 @@
+const v=await (await fetch('http://127.0.0.1:9222/json/version')).json();const ws=new WebSocket(v.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);let id=0;const s=(m,p)=>new Promise(r=>{const i=++id;ws.onmessage=e=>{const d=JSON.parse(e.data);if(d.id===i)r(d)};ws.send(JSON.stringify({id:i,method:m,params:p}))});
+const t=(await (await fetch('http://127.0.0.1:9222/json')).json()).find(t=>t.type==='page');
+const w=await s('Browser.getWindowForTarget',{targetId:t.id});await s('Browser.setWindowBounds',{windowId:w.result.windowId,bounds:{windowState:'normal'}});await s('Browser.setWindowBounds',{windowId:w.result.windowId,bounds:{left:40,top:40,width:1440,height:900}});console.log('resized');process.exit(0)

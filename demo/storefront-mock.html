@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JollyRx storefront (local mock for testing the RFQ widget)</title>
+<!--
+  A rough copy of a Zoho Commerce product grid: price spans, Add to Cart / Buy Now
+  buttons, and a header cart. It lets you test rfq-widget.js without a live store.
+  Open in a browser:  open demo/storefront-mock.html
+  Add ?raw to the URL to see the page WITHOUT the customization (before/after).
+-->
+<style>
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #f6f8f7; color: #14211e; }
+  header.site { display: flex; justify-content: space-between; align-items: center; padding: 14px 28px; background: #fff; border-bottom: 1px solid #dde6e3; }
+  header.site b { font-size: 20px; color: #0b5d4b; }
+  nav a { margin-left: 18px; color: #14211e; text-decoration: none; }
+  main { max-width: 1100px; margin: 28px auto; padding: 0 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+  .theme-product-container { background: #fff; border: 1px solid #dde6e3; border-radius: 12px; padding: 18px; }
+  .img { height: 120px; border-radius: 8px; background: linear-gradient(135deg,#d9efe8,#eef5f3); display:flex; align-items:center; justify-content:center; color:#0b5d4b; font-weight:700; }
+  .theme-product-name { margin: 14px 0 6px; font-size: 18px; }
+  .theme-product-short-desc { color: #55706a; font-size: 14px; margin: 0 0 10px; }
+  .theme-product-price { font-size: 18px; font-weight: 700; margin: 8px 0; }
+  .actions { display: flex; gap: 8px; }
+  .actions button { padding: 9px 14px; border-radius: 6px; border: 1px solid #14211e; background: #fff; cursor: pointer; }
+  .actions button.primary { background: #14211e; color: #fff; }
+  #inbox { margin-top: 36px; background: #fff; border: 1px dashed #9bb3ad; border-radius: 12px; padding: 16px 20px; }
+  #inbox table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  #inbox th, #inbox td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eef2f1; }
+</style>
+</head>
+<body>
+<header class="site">
+  <b>JollyRx</b>
+  <nav><a href="#">Formulations</a><a href="#">Certifications</a><a href="/cart" data-zs-view-cart>🛒 Cart (0)</a></nav>
+</header>
+<main>
+  <h1 style="font-size:26px">Contract manufacturing nodes</h1>
+  <div class="grid" id="grid"></div>
+
+  <section id="inbox">
+    <h3 style="margin-top:0">Mock "Creator RFQ_Inbox" (localStorage, demo only)</h3>
+    <table><thead><tr><th>Ref</th><th>Node ID</th><th>Buyer</th><th>Email</th><th>Qty</th></tr></thead><tbody></tbody></table>
+  </section>
+</main>
+
+<script>
+  // Same masked payload the Deluge sync sends to Commerce. Note: no real plant names.
+  var products = [
+    { name: 'NODE-BD-01 | Tablet', short: 'Tablet · WHO-GMP · MOQ 500000 tablets' },
+    { name: 'NODE-GJ-02 | Capsule', short: 'Capsule · Schedule M · MOQ 300000 capsules' },
+    { name: 'NODE-TG-03 | Injection (Ampoule)', short: 'Injection (Ampoule) · WHO-GMP · MOQ 50000 ampoules' }
+  ];
+  // Render late, the way Zoho Commerce themes render client-side (tests the MutationObserver)
+  setTimeout(function () {
+    document.getElementById('grid').innerHTML = products.map(function (p) {
+      return '<div class="theme-product-container" data-zs-product-id="x">' +
+        '<div class="img">' + p.name.split(' | ')[0] + '</div>' +
+        '<h3 class="theme-product-name">' + p.name + '</h3>' +
+        '<p class="theme-product-short-desc">' + p.short + '</p>' +
+        '<div class="theme-product-price" data-zs-product-price>₹ 0.00</div>' +
+        '<div class="actions"><button class="primary" data-zs-addtocart>Add to Cart</button><button>Buy Now</button></div>' +
+        '</div>';
+    }).join('');
+  }, 300);
+
+  function renderInbox() {
+    var rows = JSON.parse(localStorage.getItem('jrx_mock_rfqs') || '[]');
+    document.querySelector('#inbox tbody').innerHTML = rows.map(function (r) {
+      return '<tr><td>' + r.rfq_id + '</td><td><b>' + r.node_id + '</b></td><td>' + r.buyer_name.replace(/</g,'&lt;') +
+        '</td><td>' + r.email.replace(/</g,'&lt;') + '</td><td>' + r.target_qty + '</td></tr>';
+    }).join('') || '<tr><td colspan="5" style="color:#6b827c">No RFQs yet</td></tr>';
+  }
+  window.addEventListener('jrx:rfq-logged', renderInbox);
+  renderInbox();
+
+  if (!/[?&]raw\b/.test(location.search)) {
+    window.JOLLYRX_RFQ_CONFIG = { mode: 'mock', debug: true };
+    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '../commerce/rfq-widget.css'; document.head.appendChild(l);
+    var s = document.createElement('script'); s.src = '../commerce/rfq-widget.js'; document.body.appendChild(s);
+  } else {
+    document.getElementById('inbox').style.display = 'none';
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+void syncAll()
+{
+	// One-off backfill: push every vault record to Zoho Commerce (masked fields only)
+	for each  p in JollyRx_Plant_Vault[ID != 0]
+	{
+		p.Publish_to_Storefront = true;
+		thisapp.syncNode(p.ID);
+		info p.Node_ID + " -> " + JollyRx_Plant_Vault[ID == p.ID].Sync_Status;
+	}
+}

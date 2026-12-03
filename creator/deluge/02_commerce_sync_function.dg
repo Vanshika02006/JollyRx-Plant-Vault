@@ -1,0 +1,142 @@
+// =====================================================================
+// Function: syncNode(int plantId)
+// Creator -> Microservices -> Functions -> New Function
+//   Namespace: Default    Name: syncNode   Return type: void   Arg: plantId (int)
+//
+// Pushes ONE JollyRx_Plant_Vault record to Zoho Commerce as a masked product.
+// Only the whitelisted public fields below ever leave Creator.
+// Real_Plant_Name / Factory_Address / License_No are never read here.
+//
+// PREREQUISITES
+//   1. Creator -> Microservices -> Connections -> New -> "Zoho OAuth"
+//      Connection name:  zohocommerce
+//      Scopes:           ZohoCommerce.items.ALL
+//   2. Zoho Commerce organization ID: Commerce admin -> Settings ->
+//      Organization profile (or the `organization_id` from GET /store/api/v1/organizations).
+//   3. Set API_DOMAIN to the data centre of your account (.in / .com / .eu).
+// =====================================================================
+void syncNode(int plantId)
+{
+	// ---------------- CONFIG ----------------
+	API_DOMAIN = "https://commerce.zoho.in";
+	// change to commerce.zoho.com for US DC accounts
+	ORG_ID = "60098864948";
+	INCLUDE_MOLECULE = false;
+	// brief says storefront shows ONLY Node ID, Dosage Form, Certification, MOQ
+	// ----------------------------------------
+	plant = JollyRx_Plant_Vault[ID == plantId];
+	if(plant.count() == 0)
+	{
+		return;
+	}
+	if(plant.Publish_to_Storefront == false)
+	{
+		plant.Sync_Status = "Skipped (not published)";
+		return;
+	}
+	// ---------- WHITELISTED PUBLIC FIELDS ONLY ----------
+	nodeId = plant.Node_ID;
+	dosage = plant.Dosage_Form;
+	cert = plant.Certification;
+	moqText = plant.MOQ.toString() + " " + ifnull(plant.MOQ_Unit,"units");
+	title = nodeId + " | " + dosage;
+	if(INCLUDE_MOLECULE)
+	{
+		title = nodeId + " | " + plant.Molecule + " " + dosage;
+	}
+	descHtml = "<ul class='jrx-specs'>" + "<li><b>Masked Node ID:</b> " + nodeId + "</li>" + "<li><b>Dosage Form:</b> " + dosage + "</li>" + "<li><b>Certification:</b> " + cert + "</li>" + "<li><b>MOQ:</b> " + moqText + "</li>" + "</ul>" + "<p>Pricing is shared on request. Click <b>Request Quote (RFQ)</b>.</p>";
+	shortDesc = dosage + " · " + cert + " · MOQ " + moqText;
+	// ----------------------------------------------------
+	headers = Map();
+	headers.put("X-com-zoho-store-organizationid",ORG_ID);
+	body = Map();
+	body.put("name",title);
+	body.put("product_short_description",shortDesc);
+	body.put("product_description",descHtml);
+	body.put("show_in_storefront",true);
+	body.put("url",nodeId.toLowerCase());
+	// Native Commerce B2B switches (2nd layer under the storefront JS/CSS)
+	channelPrefs = Map();
+	channelPrefs.put("hide_price",true);
+	channelPrefs.put("hide_add_to_cart",true);
+	channelPrefs.put("show_add_to_quote",false);
+	try
+	{
+		if(isBlank(plant.Commerce_Product_ID))
+		{
+			// ---- CREATE ----
+			body.put("product_type","goods");
+			variant = Map();
+			variant.put("sku",nodeId);
+			variant.put("rate",0);
+			variant.put("channel_preferences",channelPrefs);
+			variants = List();
+			variants.add(variant);
+			body.put("variants",variants);
+			resp = invokeurl
+			[
+				url :API_DOMAIN + "/store/api/v1/products"
+				type :POST
+				parameters:body.toString()
+				headers:headers
+				content-type:"application/json"
+				connection:"zohocommerce"
+			];
+			info resp;
+			if(resp.get("code") == 0)
+			{
+				plant.Commerce_Product_ID = resp.get("product").get("product_id").toString();
+				plant.Sync_Status = "Created " + zoho.currenttime.toString("dd-MMM-yyyy HH:mm");
+			}
+			else
+			{
+				plant.Sync_Status = "Error: " + ifnull(resp.get("message"),resp.toString()).subString(0,200);
+			}
+		}
+		else
+		{
+			// ---- UPDATE ----
+			// fetch the existing variant id so its channel preferences can be updated too
+			existing = invokeurl
+			[
+				url :API_DOMAIN + "/store/api/v1/products/" + plant.Commerce_Product_ID
+				type :GET
+				headers:headers
+				connection:"zohocommerce"
+			];
+			if(existing.get("code") == 0)
+			{
+				v = Map();
+				v.put("variant_id",existing.get("product").get("variants").get(0).get("variant_id"));
+				v.put("sku",nodeId);
+				v.put("rate",0);
+				v.put("channel_preferences",channelPrefs);
+				vl = List();
+				vl.add(v);
+				body.put("variants",vl);
+			}
+			resp = invokeurl
+			[
+				url :API_DOMAIN + "/store/api/v1/products/" + plant.Commerce_Product_ID
+				type :PUT
+				parameters:body.toString()
+				headers:headers
+				content-type:"application/json"
+				connection:"zohocommerce"
+			];
+			info resp;
+			if(resp.get("code") == 0)
+			{
+				plant.Sync_Status = "Updated " + zoho.currenttime.toString("dd-MMM-yyyy HH:mm");
+			}
+			else
+			{
+				plant.Sync_Status = "Error: " + ifnull(resp.get("message"),resp.toString()).subString(0,200);
+			}
+		}
+	}
+	catch (e)
+	{
+		plant.Sync_Status = "Exception: " + e.toString().subString(0,200);
+	}
+}

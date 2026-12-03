@@ -1,0 +1,13 @@
+// =====================================================================
+// RFQ_Inquiry -> Created -> Load of the form
+// The published (public) RFQ form is embedded in the storefront popup.
+// Hide the internal-only fields and lock the Node ID passed in the URL.
+// =====================================================================
+hide Plant;
+hide MOQ_Check;
+hide Source;
+hide Status;
+if(input.Node_ID != null && input.Node_ID != "")
+{
+	disable Node_ID;
+}

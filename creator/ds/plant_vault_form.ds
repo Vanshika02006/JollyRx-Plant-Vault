@@ -1,0 +1,147 @@
+form JollyRx_Plant_Vault
+{
+	displayname = "JollyRx Plant Vault"
+	success message = "Plant saved to the vault"
+	Section
+	(
+		type = section
+		displayname = "Confidential (internal only)"
+	 	row = 1
+	 	column = 0   
+		width = medium
+	)
+	must have Real_Plant_Name
+	(
+		displayname = "Real Plant Name"
+    	type = text
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	must have Factory_Address
+	(
+		displayname = "Factory Address"
+    	type = textarea
+		height = 100px
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	must have License_No
+	(
+		displayname = "License No."
+    	type = text
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	Public_Section
+	(
+		type = section
+		displayname = "Public specs (synced to storefront)"
+	 	row = 1
+	 	column = 0   
+		width = medium
+	)
+	must have unique Node_ID
+	(
+		displayname = "Masked Node ID"
+    	type = text
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	must have Molecule
+	(
+    	type = text
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	must have Dosage_Form
+	(
+		displayname = "Dosage Form"
+    	type = text
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	must have Certification
+	(
+		type = radiobuttons
+		values = {"WHO-GMP","Schedule M","WHO-GMP + Schedule M"}
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	must have MOQ
+	(
+		type = number
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	MOQ_Unit
+	(
+		displayname = "MOQ Unit"
+    	type = text
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	Publish_to_Storefront
+	(
+		displayname = "Publish to Storefront"
+		type = checkbox
+		initial value = true
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	Commerce_Product_ID
+	(
+		displayname = "Commerce Product ID"
+    	type = text
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	Sync_Status
+	(
+		displayname = "Sync Status"
+    	type = text
+	 	row = 1
+	 	column = 1   
+		width = medium
+	)
+	
+	actions
+	{
+		on add
+		{
+			submit
+			(
+   				type = submit
+   				displayname = "Submit"
+			)
+			reset
+			(
+   				type = reset
+   				displayname = "Reset"
+			)
+		}
+		on edit
+		{
+			update
+			(
+   				type = submit
+   				displayname = "Update"
+			)
+			cancel
+			(
+   				type = cancel
+   				displayname = "Cancel"
+			)
+		}
+	}
+}

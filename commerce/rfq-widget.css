@@ -1,0 +1,138 @@
+/* =====================================================================
+   JollyRx B2B storefront overrides for Zoho Commerce
+   1) Hide retail price, Add to Cart, Buy Now, quantity pickers and cart.
+   2) Style the "Request Quote (RFQ)" button and modal.
+   The selectors cover the data-zs-* hooks used by Zoho Commerce themes plus
+   common theme class names. rfq-widget.js also hides anything these miss
+   (it matches price text and "Add to cart" labels).
+   ===================================================================== */
+
+/* ---------- 1. Hide retail commerce UI ---------- */
+[data-zs-product-price],
+[data-zs-price],
+[data-zs-selling-price],
+[data-zs-label-price],
+[data-zs-discount],
+[data-zs-addtocart],
+[data-zs-add-to-cart],
+[data-zs-buynow],
+[data-zs-buy-now],
+[data-zs-quantity],
+[data-zs-product-quantity],
+[data-zs-cart],
+[data-zs-cart-count],
+[data-zs-view-cart],
+.theme-product-price,
+.theme-prod-price,
+.theme-product-price-container,
+.theme-product-detail-price,
+.theme-cart-button,
+.theme-add-to-cart,
+.theme-buy-now,
+.theme-cart-icon,
+.theme-header-cart,
+.theme-product-quantity,
+.zpproduct-price,
+.zpproduct-addtocart,
+/* Zoho Commerce themes that use data-zc-* hooks (e.g. "Aura") */
+[data-zc-theme-pdp-price-row],
+[data-zc-theme-pdp-pricelist-row],
+[data-zc-theme-current-price],
+[data-zc-theme-label-price],
+[data-zc-theme-actual-price],
+[data-zc-theme-discount-element],
+[data-zc-add-to-cart],
+[data-zc-buy-now],
+[data-zc-out-of-stock],
+[data-zc-product-detail-counter],
+[data-zc-cart-popup],
+a:has([data-zc-cart-count]),
+button:has([data-zc-cart-count]),
+.jrx-hidden {
+  display: none !important;
+}
+
+/* ---------- 2. RFQ button ---------- */
+.jrx-rfq-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 8px;
+  background: #0b5d4b;
+  color: #fff !important;
+  font: 600 15px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: .2px;
+  cursor: pointer;
+  text-decoration: none !important;
+  transition: background .15s ease, transform .05s ease;
+}
+.jrx-rfq-btn:hover { background: #094c3d; }
+.jrx-rfq-btn:active { transform: translateY(1px); }
+.jrx-rfq-btn:focus-visible { outline: 3px solid #7fd1b9; outline-offset: 2px; }
+
+.jrx-b2b-note {
+  display: block;
+  margin: 6px 0 10px;
+  font: 500 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #3d5a52;
+}
+
+/* ---------- 3. Modal ---------- */
+.jrx-overlay {
+  position: fixed; inset: 0; z-index: 2147483000;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  background: rgba(10, 25, 22, .55);
+  animation: jrx-fade .15s ease;
+}
+.jrx-overlay[hidden] { display: none; }
+@keyframes jrx-fade { from { opacity: 0 } to { opacity: 1 } }
+
+.jrx-modal {
+  width: 100%; max-width: 440px; max-height: calc(100vh - 32px); overflow: auto;
+  background: #fff; color: #14211e;
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.25);
+  font: 400 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.jrx-modal header {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 20px 22px 6px;
+}
+.jrx-modal h2 { margin: 0; font-size: 19px; font-weight: 700; }
+.jrx-modal .jrx-sub { margin: 4px 0 0; font-size: 13px; color: #55706a; }
+.jrx-close {
+  border: 0; background: transparent; font-size: 26px; line-height: 1; cursor: pointer;
+  color: #55706a; padding: 0 4px;
+}
+.jrx-modal form { padding: 10px 22px 22px; display: grid; gap: 14px; }
+.jrx-field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+.jrx-field input {
+  width: 100%; box-sizing: border-box;
+  padding: 10px 12px; border: 1px solid #c8d6d2; border-radius: 8px;
+  font: inherit; color: inherit; background: #fff;
+}
+.jrx-field input:focus { outline: none; border-color: #0b5d4b; box-shadow: 0 0 0 3px rgba(11,93,75,.18); }
+.jrx-field input[readonly] { background: #f2f6f5; color: #0b5d4b; font-weight: 700; letter-spacing: .5px; }
+.jrx-field .jrx-hint { margin-top: 4px; font-size: 12px; color: #55706a; }
+.jrx-field .jrx-hint.jrx-warn { color: #a15c00; }
+.jrx-hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; overflow: hidden; }
+.jrx-modal .jrx-rfq-btn { width: 100%; }
+.jrx-modal .jrx-rfq-btn[disabled] { opacity: .6; cursor: progress; }
+.jrx-msg { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: 14px; }
+.jrx-msg[hidden] { display: none; }
+.jrx-msg.jrx-ok { background: #e6f5ef; color: #0b5d4b; }
+.jrx-msg.jrx-err { background: #fdecea; color: #9b1c1c; }
+.jrx-privacy { margin: 0; font-size: 12px; color: #6b827c; }
+.jrx-iframe { width: 100%; height: 520px; border: 0; }
+
+/* Keep the RFQ button clickable above "stretched link" card overlays
+   (e.g. Aura's <a class="card-link"> that covers the whole product card) */
+.jrx-rfq-wrap {
+  position: relative;
+  z-index: 5;
+}
