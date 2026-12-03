@@ -1,0 +1,112 @@
+list JollyRx_Plant_Vault_Report
+{
+	displayName = "Plant Vault (internal)"
+	show all rows from JollyRx_Plant_Vault    
+	(
+		Node_ID as "Masked Node ID"
+		Real_Plant_Name as "Real Plant Name (confidential)"
+		Factory_Address as "Factory Address (confidential)"
+		License_No as "License No. (confidential)"
+		Molecule
+		Dosage_Form as "Dosage Form"
+		Certification
+		MOQ
+		MOQ_Unit as "MOQ Unit"
+		Sync_Status as "Commerce Sync"
+		Commerce_Product_ID as "Commerce Product ID"
+	)
+
+	quickview
+	(
+		layout
+		(
+			datablock1
+			(
+				fields
+				(
+					Node_ID as "Masked Node ID"
+					Real_Plant_Name as "Real Plant Name (confidential)"
+					Factory_Address as "Factory Address (confidential)"
+					License_No as "License No. (confidential)"
+					Molecule
+					Dosage_Form as "Dosage Form"
+					Certification
+					MOQ
+					MOQ_Unit as "MOQ Unit"
+					Sync_Status as "Commerce Sync"
+					Commerce_Product_ID as "Commerce Product ID"
+				)
+			)
+		)
+			menu
+			(
+				header
+				(
+					Edit 
+					Duplicate 
+					Delete 
+					Print 
+					Add 
+					Import 
+					Export 
+				)
+			record
+			(
+				Edit 
+				Duplicate 
+				Delete 
+				Print 
+    		)
+			)
+    	action
+    	(
+			on click
+			(
+				View Record 
+    		)
+			on right click
+			(
+				Edit 
+				Duplicate 
+				Delete 
+				Print 
+				View Record 
+    		)
+     	)
+	)
+	detailview
+	(
+		layout
+		(
+			datablock1
+			(
+		     	title = "Overview"
+				fields
+				(
+					Node_ID as "Masked Node ID"
+					Real_Plant_Name as "Real Plant Name (confidential)"
+					Factory_Address as "Factory Address (confidential)"
+					License_No as "License No. (confidential)"
+					Molecule
+					Dosage_Form as "Dosage Form"
+					Certification
+					MOQ
+					MOQ_Unit as "MOQ Unit"
+					Sync_Status as "Commerce Sync"
+					Commerce_Product_ID as "Commerce Product ID"
+				)
+			)
+		)
+			menu
+			(
+				header
+				(
+					Edit 
+					Duplicate 
+					Delete 
+					Print 
+				)
+			)
+	)
+}
+

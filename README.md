@@ -36,10 +36,11 @@ All data is fictional. The plant names carry "(FICTIONAL)" and the licence numbe
 | [creator/ds/](creator/ds/) | Form and report definitions (Application IDE) |
 | [creator/deluge/](creator/deluge/) | Deluge: validation + leak guard, Commerce sync, backfill, RFQ API function, RFQ workflows |
 | [data/plant_vault_seed.csv](data/plant_vault_seed.csv) | The 3 fictional plants |
-| [commerce/rfq-widget.css](commerce/rfq-widget.css) · [commerce/rfq-widget.js](commerce/rfq-widget.js) | Storefront customization |
+| [commerce/rfq-widget.css](commerce/rfq-widget.css) · [commerce/rfq-widget.js](commerce/rfq-widget.js) | Storefront customization: hides retail UI, RFQ popup with MOQ quick-picks and a confirmation screen |
+| [commerce/jrx-experience.js](commerce/jrx-experience.js) | B2B landing on `/`, catalog hero, dosage-form tiles and spec chips on cards, spec sheet on product pages |
 | [commerce/config.json](commerce/config.json) → `node commerce/build.mjs` | Builds `dist/zoho-commerce-footer-snippet.html` (pasted into Commerce → Settings → Online Store → Code → Footer Code) |
 | [demo/storefront-mock.html](demo/storefront-mock.html) | Offline test page (`?raw` shows the "before" state) |
-| [tools/](tools/) | The Chrome DevTools helpers used to drive and verify the Zoho UIs |
+| [tools/](tools/) | The Chrome DevTools helpers used to drive and verify the Zoho UIs (`preview.mjs` tries a local build on a live page without deploying) |
 | [SUBMISSION.md](SUBMISSION.md) | Submission checklist, video script, AI write-up draft |
 
 ## How each requirement is met

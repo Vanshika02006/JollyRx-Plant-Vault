@@ -2,14 +2,16 @@
  *  - Hides retail price / Add to Cart / Buy Now / cart UI
  *  - Adds a "Request Quote (RFQ)" button per masked node (NODE-XX-00)
  *  - Opens a popup that captures Buyer Name, Email, Target Quantity
- *  - Logs the inquiry to Zoho Creator (Custom API: rfq.logInquiry), mapped to the Node ID
+ *  - Logs the inquiry to Zoho Creator (Custom API -> logInquiry), mapped to the Node ID
+ *  - Shows a confirmation screen with a request summary and next steps
  *
  *  Configure BEFORE this script loads:
  *    window.JOLLYRX_RFQ_CONFIG = {
  *      mode: 'api',                 // 'api' (Creator Custom API) | 'iframe' (Creator published form) | 'mock'
  *      endpoint: 'https://www.zohoapis.in/creator/custom/<owner>/rfq_beacon?publickey=XXXX', method: 'GET',
- *      iframeFormUrl: 'https://creatorapp.zohopublic.in/<owner>/<app>/form-perma/RFQ_Inquiry/<key>'
+ *      catalogUrl: '/collections/nodes'
  *    };
+ *  Shared helpers are exposed on window.JollyRxRFQ (used by jrx-experience.js).
  */
 (function (w, d) {
   'use strict';
@@ -25,12 +27,14 @@
     iframeFormUrl: USER.iframeFormUrl || '',
     iframeNodeParam: USER.iframeNodeParam || 'Node_ID',
     buttonLabel: USER.buttonLabel || 'Request Quote (RFQ)',
+    replyTime: USER.replyTime || '1 business day',
     note: USER.note === undefined ? 'B2B pricing on request · no online checkout' : USER.note,
     debug: !!USER.debug
   };
 
   var NODE_RE = /NODE-[A-Z]{2}-\d{2}/;
   var MOQ_RE = /MOQ\s*[:\-]?\s*([\d,]{1,15})\s*([A-Za-z]+)?/i;
+  var SPEC_LINE_RE = /^(.+?)\s*·\s*(WHO-GMP(?:\s*\+\s*Schedule M)?|Schedule M)\s*·\s*MOQ\s*([\d,]+)\s*([A-Za-z]*)\s*$/i;
   var CART_TEXT_RE = /^\s*(add\s*to\s*(cart|bag|basket)|buy\s*(it\s*)?now|check\s*out|proceed\s*to\s*checkout)\s*$/i;
   var PRICE_TEXT_RE = /^\s*(mrp|price|sale price|regular price)?\s*:?\s*(₹|rs\.?|inr|\$|usd|€|£)\s?\d[\d,]*(\.\d{1,2})?\s*(\/-)?\s*$/i;
   var CART_SELECTORS = [
@@ -39,7 +43,88 @@
     '.theme-cart-button', '.theme-add-to-cart', '.theme-buy-now', '.zpproduct-addtocart'
   ].join(',');
   var NAME_SELECTORS = '[data-zs-product-name], .theme-product-name, h1, h2, h3, h4, h5, p';
-  var SKIP_ANCESTORS = '.jrx-overlay, script, style, noscript, title, nav, .breadcrumb, [class*="breadcrumb"]';
+  var SKIP_ANCESTORS = '.jrx-overlay, [data-jrx-x], script, style, noscript, title, nav, .breadcrumb, [class*="breadcrumb"]';
+
+  // ---------------------------------------------------------------- shared helpers
+  var ICONS = {
+    tablet: '<circle cx="12" cy="12" r="8.5"/><path d="M6 12h12"/>',
+    capsule: '<g transform="rotate(-40 12 12)"><rect x="3.5" y="8.5" width="17" height="7" rx="3.5"/><path d="M12 8.5v7"/></g>',
+    injection: '<path d="M10.5 2.5h3"/><path d="M11 2.5v2.2c0 .6-.3 1.1-.7 1.5L9 7.5v11.5a2.5 2.5 0 0 0 2.5 2.5h1a2.5 2.5 0 0 0 2.5-2.5V7.5l-1.3-1.3a2 2 0 0 1-.7-1.5V2.5"/><path d="M9 12h6M9 15.5h6"/>',
+    other: '<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 18l-5-9V3"/><path d="M7.5 14h9"/>',
+    shield: '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    box: '<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>',
+    factory: '<path d="M3 21V10l6 4V10l6 4V6l6 4v11H3z"/><path d="M7 17h2M12 17h2M17 17h1"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+    node: '<path d="M12 2.5l8 4.6v9.8l-8 4.6-8-4.6V7.1z"/><circle cx="12" cy="12" r="2.5"/>',
+    quote: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+    truck: '<path d="M3 6h11v10H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>'
+  };
+  function icon(name, cls) {
+    return '<svg class="jrx-i' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (ICONS[name] || ICONS.other) + '</svg>';
+  }
+  function fmt(n) { return Number(n).toLocaleString('en-IN'); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function dosageKind(dosage) {
+    var t = (dosage || '').toLowerCase();
+    if (/inject|ampoule|vial/.test(t)) return 'injection';
+    if (/capsule/.test(t)) return 'capsule';
+    if (/tablet/.test(t)) return 'tablet';
+    return 'other';
+  }
+
+  /** Registry of nodes seen on this page (node -> {dosage, cert, moq, unit, url}). */
+  var NODES = {};
+  function remember(spec) {
+    if (!spec || !spec.node) return null;
+    var cur = NODES[spec.node] || { node: spec.node };
+    ['dosage', 'cert', 'moq', 'unit', 'url'].forEach(function (k) { if (spec[k]) cur[k] = spec[k]; });
+    NODES[spec.node] = cur;
+    return cur;
+  }
+  /** "Tablet · WHO-GMP · MOQ 500000 tablets" -> {dosage, cert, moq, unit} */
+  function parseSpecLine(text) {
+    var m = SPEC_LINE_RE.exec((text || '').replace(/\s+/g, ' ').trim());
+    return m ? { dosage: m[1].trim(), cert: m[2].replace(/\s*\+\s*/, ' + '), moq: parseInt(m[3].replace(/,/g, ''), 10), unit: m[4] || 'units' } : null;
+  }
+  /** Find the spec line inside a container; falls back to the registry. Returns {..., el} when found in the DOM. */
+  function parseSpecs(container, node) {
+    if (container && container.querySelectorAll) {
+      var els = container.querySelectorAll('p, span, div, li, small');
+      for (var i = 0; i < els.length; i++) {
+        if (els[i].children.length) continue;
+        var s = parseSpecLine(els[i].textContent);
+        if (s) {
+          s.node = node;
+          var merged = remember(s);
+          return { node: node, dosage: merged.dosage, cert: merged.cert, moq: merged.moq, unit: merged.unit, url: merged.url, el: els[i] };
+        }
+      }
+    }
+    return node ? NODES[node] || null : null;
+  }
+
+  var API = w.JollyRxRFQ = w.JollyRxRFQ || {};
+  API.config = CFG;
+  API.icon = icon;
+  API.fmt = fmt;
+  API.esc = esc;
+  API.dosageKind = dosageKind;
+  API.parseSpecLine = parseSpecLine;
+  API.parseSpecs = parseSpecs;
+  API.remember = remember;
+  API.nodes = NODES;
 
   function log() { if (CFG.debug && w.console) console.log.apply(console, ['[JollyRx RFQ]'].concat([].slice.call(arguments))); }
   function hide(el) { if (el && !el.classList.contains('jrx-hidden')) el.classList.add('jrx-hidden'); }
@@ -72,7 +157,7 @@
     if (CFG.note) {
       var note = d.createElement('span');
       note.className = 'jrx-b2b-note';
-      note.textContent = CFG.note;
+      note.innerHTML = icon('lock') + esc(CFG.note);
       wrap.appendChild(note);
     }
     var b = d.createElement('button');
@@ -80,10 +165,11 @@
     b.className = 'jrx-rfq-btn';
     b.setAttribute('data-node', node);
     b.setAttribute('aria-haspopup', 'dialog');
-    b.textContent = CFG.buttonLabel;
+    b.innerHTML = icon('quote') + '<span>' + esc(CFG.buttonLabel) + '</span>';
     wrap.appendChild(b);
     return wrap;
   }
+  API.makeButton = makeButton;
 
   // ---------------------------------------------------------------- page pass
   function processPage() {
@@ -91,7 +177,7 @@
     var candidates = d.querySelectorAll('button, a, input[type=submit], input[type=button], [role=button], ' + CART_SELECTORS);
     for (var i = 0; i < candidates.length; i++) {
       var el = candidates[i];
-      if (el.hasAttribute('data-jrx-seen') || el.closest('.jrx-overlay') || el.classList.contains('jrx-rfq-btn')) continue;
+      if (el.hasAttribute('data-jrx-seen') || el.closest('.jrx-overlay, [data-jrx-x]') || el.classList.contains('jrx-rfq-btn')) continue;
       var isCart = el.matches(CART_SELECTORS) || CART_TEXT_RE.test(textOf(el));
       var isCartLink = el.tagName === 'A' && /\/(cart|checkout)(\/|$|\?)/i.test(el.getAttribute('href') || '');
       if (!isCart && !isCartLink) continue;
@@ -149,84 +235,166 @@
       var box = d.createElement('div');
       box.id = 'jrx-nocheckout';
       box.className = 'jrx-overlay';
-      box.innerHTML = '<div class="jrx-modal" role="alertdialog" aria-modal="true"><header><div><h2>Online checkout is disabled</h2>' +
-        '<p class="jrx-sub">JollyRx is a B2B contract manufacturing platform. Use "Request Quote (RFQ)" on any formulation.</p></div></header>' +
-        '<form><a class="jrx-rfq-btn" href="' + CFG.catalogUrl + '">Browse formulations</a></form></div>';
+      box.innerHTML =
+        '<div class="jrx-modal jrx-modal-sm" role="alertdialog" aria-modal="true" aria-labelledby="jrx-nc-title">' +
+        '<div class="jrx-nocheck">' +
+        '<div class="jrx-nocheck-ic">' + icon('lock') + '</div>' +
+        '<p class="jrx-eyebrow">B2B marketplace</p>' +
+        '<h2 id="jrx-nc-title">Online checkout is disabled</h2>' +
+        '<p>JollyRx is a B2B contract manufacturing platform. Pricing depends on volume and specification, so every order starts with a quote request on a manufacturing node.</p>' +
+        '<ul class="jrx-nocheck-list"><li>' + icon('shield') + 'Certified WHO-GMP and Schedule M plants</li><li>' + icon('clock') + 'Quote within ' + esc(CFG.replyTime) + '</li></ul>' +
+        '<a class="jrx-btn jrx-btn-lg jrx-btn-block" href="' + esc(CFG.catalogUrl) + '">Browse manufacturing nodes' + icon('arrow') + '</a>' +
+        '</div></div>';
       d.body.appendChild(box);
     }
   }
 
   // ---------------------------------------------------------------- modal
-  var overlay, form, msg, submitBtn, lastFocus;
+  var overlay, lastFocus, current;
 
   function buildModal() {
     if (overlay) return;
     overlay = d.createElement('div');
     overlay.className = 'jrx-overlay';
     overlay.hidden = true;
-    overlay.innerHTML =
-      '<div class="jrx-modal" role="dialog" aria-modal="true" aria-labelledby="jrx-title">' +
-      '  <header><div><h2 id="jrx-title">Request a Quote</h2>' +
-      '    <p class="jrx-sub">Pricing is shared privately by the JollyRx team.</p></div>' +
-      '    <button type="button" class="jrx-close" aria-label="Close">&times;</button></header>' +
-      '  <div class="jrx-body"></div>' +
-      '</div>';
+    overlay.innerHTML = '<div class="jrx-modal" role="dialog" aria-modal="true" aria-labelledby="jrx-title"></div>';
     d.body.appendChild(overlay);
-
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeModal(); });
-    overlay.querySelector('.jrx-close').addEventListener('click', closeModal);
-    d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !overlay.hidden) closeModal(); });
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) return closeModal();
+      if (e.target.closest && e.target.closest('[data-jrx-close]')) { e.preventDefault(); closeModal(); }
+    });
+    d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && overlay && !overlay.hidden) closeModal(); });
   }
 
-  function formHtml() {
-    return '<form novalidate>' +
-      field('jrx-node', 'Masked Node ID', '<input id="jrx-node" name="node_id" readonly>') +
-      field('jrx-name', 'Buyer Name *', '<input id="jrx-name" name="buyer_name" autocomplete="name" required maxlength="120">') +
-      field('jrx-email', 'Business Email *', '<input id="jrx-email" name="email" type="email" autocomplete="email" required maxlength="160">') +
-      field('jrx-qty', 'Target Quantity *', '<input id="jrx-qty" name="target_qty" type="number" inputmode="numeric" min="1" step="1" required><div class="jrx-hint" id="jrx-qty-hint"></div>') +
+  function headHtml(node, s) {
+    var kind = dosageKind(s && s.dosage);
+    var chips = '';
+    if (s && s.dosage) chips += '<span class="jrx-chip">' + icon(kind) + esc(s.dosage) + '</span>';
+    if (s && s.cert) chips += '<span class="jrx-chip">' + icon('shield') + esc(s.cert) + '</span>';
+    if (s && s.moq) chips += '<span class="jrx-chip">' + icon('box') + 'MOQ ' + fmt(s.moq) + ' ' + esc(s.unit || '') + '</span>';
+    return '<header class="jrx-mhead jrx-k-' + kind + '">' +
+      '<div class="jrx-mhead-art">' + icon(kind) + '</div>' +
+      '<div class="jrx-mhead-main"><p class="jrx-eyebrow">Request for quote</p>' +
+      '<h2 id="jrx-title">' + esc(node) + '</h2>' +
+      (chips ? '<div class="jrx-chips">' + chips + '</div>' : '') + '</div>' +
+      '<button type="button" class="jrx-close" data-jrx-close aria-label="Close">' + icon('x') + '</button>' +
+      '</header>';
+  }
+
+  function stepsHtml(step) {
+    function li(n, label) {
+      var cls = n < step ? 'is-done' : (n === step ? 'is-on' : '');
+      return '<li class="' + cls + '"><span class="jrx-n">' + (n < step ? icon('check') : n) + '</span>' + label + '</li>';
+    }
+    return '<ol class="jrx-stepper">' + li(1, 'Your details') + li(2, 'Confirmation') + '</ol>';
+  }
+
+  function field(id, label, ic, control, extra) {
+    return '<div class="jrx-field" data-f="' + id + '"><label for="' + id + '">' + label + ' <span class="jrx-req" aria-hidden="true">*</span></label>' +
+      '<div class="jrx-control">' + icon(ic, 'jrx-ci') + control + '</div>' +
+      '<p class="jrx-ferr" id="' + id + '-err" hidden></p>' + (extra || '') + '</div>';
+  }
+
+  function formHtml(node, s) {
+    var unit = s && s.unit ? s.unit : 'units';
+    var qtyExtra = '';
+    if (s && s.moq) {
+      qtyExtra =
+        '<div class="jrx-picks" role="group" aria-label="Quick quantities">' +
+        [1, 2, 5].map(function (k) {
+          return '<button type="button" class="jrx-pick" data-qty="' + (s.moq * k) + '">' + (k === 1 ? 'MOQ' : k + '× MOQ') + '<small>' + fmt(s.moq * k) + '</small></button>';
+        }).join('') + '</div>' +
+        '<div class="jrx-meter" aria-hidden="true"><span></span><i style="left:50%"></i></div>' +
+        '<p class="jrx-hint" id="jrx-qty-hint">Minimum order quantity: ' + fmt(s.moq) + ' ' + esc(unit) + '</p>';
+    }
+    return '<form class="jrx-form" novalidate>' +
+      '<input type="hidden" name="node_id" value="' + esc(node) + '">' +
+      field('jrx-name', 'Full name', 'user', '<input id="jrx-name" name="buyer_name" autocomplete="name" placeholder="e.g. Priya Sharma" maxlength="120" aria-describedby="jrx-name-err">') +
+      field('jrx-email', 'Business email', 'mail', '<input id="jrx-email" name="email" type="email" autocomplete="email" placeholder="you@company.com" maxlength="160" aria-describedby="jrx-email-err">') +
+      field('jrx-qty', 'Target quantity <span class="jrx-unit">(' + esc(unit) + ')</span>', 'box',
+        '<input id="jrx-qty" name="target_qty" type="number" inputmode="numeric" min="1" step="1" placeholder="' + (s && s.moq ? 'e.g. ' + fmt(s.moq) : 'e.g. 500000') + '" aria-describedby="jrx-qty-err jrx-qty-hint">', qtyExtra) +
       '<div class="jrx-hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>' +
-      '<p class="jrx-msg" role="status" hidden></p>' +
-      '<button type="submit" class="jrx-rfq-btn">Submit RFQ</button>' +
-      '<p class="jrx-privacy">Your details go only to the JollyRx sourcing team. Manufacturer identity is shared after NDA.</p>' +
+      '<p class="jrx-msg" role="alert" hidden></p>' +
+      '<button type="submit" class="jrx-submit"><span class="jrx-spin" aria-hidden="true"></span><span class="jrx-submit-t">Send quote request</span>' + icon('arrow') + '</button>' +
+      '<p class="jrx-privacy">' + icon('lock') + '<span>Shared only with the JollyRx sourcing team. The manufacturer\'s identity is disclosed after a mutual NDA.</span></p>' +
       '</form>';
   }
-  function field(id, label, control) { return '<div class="jrx-field"><label for="' + id + '">' + label + '</label>' + control + '</div>'; }
 
-  function openModal(node, moq) {
+  function wireForm(form, s) {
+    var qty = form.target_qty;
+    var hint = form.querySelector('#jrx-qty-hint');
+    var meter = form.querySelector('.jrx-meter');
+    var picks = form.querySelectorAll('.jrx-pick');
+    function onQty() {
+      clearErr(qty);
+      if (!s || !s.moq) return;
+      var v = parseInt(qty.value, 10) || 0;
+      var ratio = v / s.moq;
+      for (var i = 0; i < picks.length; i++) picks[i].classList.toggle('is-on', String(v) === picks[i].getAttribute('data-qty'));
+      if (meter) {
+        meter.className = 'jrx-meter' + (v ? (ratio >= 1 ? ' is-ok' : ' is-warn') : '');
+        meter.firstChild.style.width = Math.min(ratio / 2, 1) * 100 + '%';
+      }
+      if (!hint) return;
+      hint.className = 'jrx-hint';
+      if (!v) { hint.textContent = 'Minimum order quantity: ' + fmt(s.moq) + ' ' + s.unit; return; }
+      if (ratio < 1) {
+        hint.classList.add('jrx-warn');
+        hint.textContent = fmt(s.moq - v) + ' ' + s.unit + ' below MOQ. We\'ll still review it, but pricing may differ.';
+      } else {
+        hint.classList.add('jrx-good');
+        hint.textContent = 'Meets MOQ' + (ratio >= 1.5 ? ' · ' + (Math.round(ratio * 10) / 10) + '× the minimum order' : '');
+      }
+    }
+    qty.addEventListener('input', onQty);
+    for (var i = 0; i < picks.length; i++) {
+      picks[i].addEventListener('click', function () { qty.value = this.getAttribute('data-qty'); onQty(); qty.focus(); });
+    }
+    form.buyer_name.addEventListener('input', function () { clearErr(form.buyer_name); });
+    form.email.addEventListener('input', function () { clearErr(form.email); });
+    form.addEventListener('submit', function (e) { onSubmit(e, form); });
+  }
+
+  function setErr(input, text) {
+    var f = input.closest('.jrx-field');
+    f.classList.add('has-err');
+    input.setAttribute('aria-invalid', 'true');
+    var p = f.querySelector('.jrx-ferr');
+    p.textContent = text;
+    p.hidden = false;
+  }
+  function clearErr(input) {
+    var f = input.closest('.jrx-field');
+    if (!f || !f.classList.contains('has-err')) return;
+    f.classList.remove('has-err');
+    input.removeAttribute('aria-invalid');
+    f.querySelector('.jrx-ferr').hidden = true;
+  }
+
+  function openModal(node, moq, specs) {
     buildModal();
     lastFocus = d.activeElement;
-    var body = overlay.querySelector('.jrx-body');
-    overlay.querySelector('#jrx-title').textContent = 'Request a Quote · ' + node;
+    var s = specs || NODES[node] || null;
+    if (!s && moq) s = { node: node, moq: moq.qty, unit: moq.unit };
+    current = { node: node, s: s || { node: node } };
+    var modal = overlay.querySelector('.jrx-modal');
+    modal.classList.remove('jrx-done');
 
     if (CFG.mode === 'iframe') {
       var sep = CFG.iframeFormUrl.indexOf('?') > -1 ? '&' : '?';
-      body.innerHTML = '<iframe class="jrx-iframe" title="RFQ form"></iframe>';
-      body.firstChild.src = CFG.iframeFormUrl + sep + encodeURIComponent(CFG.iframeNodeParam) + '=' + encodeURIComponent(node);
+      modal.innerHTML = headHtml(node, s) + '<div class="jrx-body"><iframe class="jrx-iframe" title="RFQ form"></iframe></div>';
+      modal.querySelector('iframe').src = CFG.iframeFormUrl + sep + encodeURIComponent(CFG.iframeNodeParam) + '=' + encodeURIComponent(node);
     } else {
-      body.innerHTML = formHtml();
-      form = body.querySelector('form');
-      msg = form.querySelector('.jrx-msg');
-      submitBtn = form.querySelector('button[type=submit]');
-      form.node_id.value = node;
-      var hint = form.querySelector('#jrx-qty-hint');
-      if (moq && moq.qty) {
-        form.target_qty.placeholder = 'MOQ ' + moq.qty.toLocaleString('en-IN') + ' ' + moq.unit;
-        hint.textContent = 'Minimum order: ' + moq.qty.toLocaleString('en-IN') + ' ' + moq.unit;
-        form.target_qty.addEventListener('input', function () {
-          var v = parseInt(form.target_qty.value, 10);
-          var below = v > 0 && v < moq.qty;
-          hint.classList.toggle('jrx-warn', below);
-          hint.textContent = below
-            ? 'Below MOQ (' + moq.qty.toLocaleString('en-IN') + ' ' + moq.unit + '). We will still review your request.'
-            : 'Minimum order: ' + moq.qty.toLocaleString('en-IN') + ' ' + moq.unit;
-        });
-      }
-      form.addEventListener('submit', onSubmit);
+      modal.innerHTML = headHtml(node, s) + stepsHtml(1) + '<div class="jrx-body">' + formHtml(node, s) + '</div>';
+      wireForm(modal.querySelector('form'), s);
     }
     overlay.hidden = false;
+    modal.scrollTop = 0;
     d.documentElement.style.overflow = 'hidden';
-    var first = overlay.querySelector('#jrx-name') || overlay.querySelector('.jrx-close');
-    setTimeout(function () { first.focus(); }, 30);
+    setTimeout(function () {
+      var f = overlay.querySelector('#jrx-name') || overlay.querySelector('.jrx-close');
+      if (f) f.focus();
+    }, 40);
   }
 
   function closeModal() {
@@ -236,40 +404,86 @@
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
 
-  function showMsg(kind, text) {
-    msg.hidden = false;
-    msg.className = 'jrx-msg ' + (kind === 'ok' ? 'jrx-ok' : 'jrx-err');
-    msg.textContent = text;
-  }
-
-  function onSubmit(e) {
+  function onSubmit(e, form) {
     e.preventDefault();
-    if (form.website.value) { showMsg('ok', 'Thank you!'); return; } // honeypot: silently drop bots
+    var msg = form.querySelector('.jrx-msg');
+    msg.hidden = true;
+    if (form.website.value) { showSuccess({ node_id: current.node, buyer_name: '', email: '', target_qty: '0' }); return; } // honeypot: silently drop bots
     var data = {
       node_id: form.node_id.value.trim(),
       buyer_name: form.buyer_name.value.trim(),
       email: form.email.value.trim(),
       target_qty: String(parseInt(form.target_qty.value, 10) || '')
     };
-    if (!NODE_RE.test(data.node_id)) return showMsg('err', 'Missing Node ID. Please reload the page.');
-    if (data.buyer_name.length < 2) { form.buyer_name.focus(); return showMsg('err', 'Please enter your name.'); }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.email)) { form.email.focus(); return showMsg('err', 'Please enter a valid email.'); }
-    if (!(parseInt(data.target_qty, 10) > 0)) { form.target_qty.focus(); return showMsg('err', 'Please enter a target quantity.'); }
+    var bad = null;
+    if (data.buyer_name.length < 2) { setErr(form.buyer_name, 'Please enter your full name.'); bad = bad || form.buyer_name; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.email)) { setErr(form.email, 'Please enter a valid business email.'); bad = bad || form.email; }
+    if (!(parseInt(data.target_qty, 10) > 0)) { setErr(form.target_qty, 'Please enter the quantity you need.'); bad = bad || form.target_qty; }
+    if (!NODE_RE.test(data.node_id)) { msg.textContent = 'Missing Node ID. Please reload the page.'; msg.hidden = false; return; }
+    if (bad) { bad.focus(); return; }
 
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Submitting…';
+    var btn = form.querySelector('.jrx-submit');
+    form.classList.add('is-loading');
+    btn.disabled = true;
+    form.querySelector('.jrx-submit-t').textContent = 'Sending…';
     send(data).then(function (res) {
-      var ref = res && res.rfq_id ? ' (ref #' + res.rfq_id + ')' : '';
-      showMsg('ok', 'RFQ logged for ' + data.node_id + ref + '. Our sourcing team will email you within 1 business day.');
-      form.buyer_name.value = form.email.value = form.target_qty.value = '';
-      submitBtn.textContent = 'Submitted ✓';
-      setTimeout(closeModal, 3500);
+      showSuccess(data, res);
     }).catch(function (err) {
       log(err);
-      showMsg('err', 'Could not submit: ' + (err && err.message ? err.message : 'network error') + '. Please try again.');
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Submit RFQ';
+      form.classList.remove('is-loading');
+      btn.disabled = false;
+      form.querySelector('.jrx-submit-t').textContent = 'Send quote request';
+      msg.textContent = 'We couldn\'t send your request (' + (err && err.message ? err.message : 'network error') + '). Please try again.';
+      msg.hidden = false;
     });
+  }
+
+  function showSuccess(data, res) {
+    var s = current.s || {};
+    var node = data.node_id || current.node;
+    var qty = parseInt(data.target_qty, 10) || 0;
+    var unit = s.unit || 'units';
+    var below = s.moq && qty < s.moq;
+    var first = (data.buyer_name || '').split(/\s+/)[0];
+    var when = new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    var onCatalog = w.location.pathname.replace(/\/+$/, '') === CFG.catalogUrl.replace(/\/+$/, '');
+    function row(k, v) { return '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>'; }
+    function step(state, title, sub) {
+      return '<li class="' + state + '"><span class="jrx-dot">' + (state === 'is-done' ? icon('check') : '') + '</span><b>' + title + '</b><span>' + sub + '</span></li>';
+    }
+    var modal = overlay.querySelector('.jrx-modal');
+    var stepper = modal.querySelector('.jrx-stepper');
+    if (stepper) stepper.outerHTML = stepsHtml(3);
+    modal.querySelector('.jrx-body').innerHTML =
+      '<div class="jrx-success" role="status">' +
+      '<div class="jrx-check"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div>' +
+      '<h3>Quote request sent</h3>' +
+      '<p class="jrx-lead">' + (first ? 'Thanks, ' + esc(first) + '. ' : '') + 'Your RFQ for <b>' + esc(node) + '</b> is with our sourcing team.' +
+      (data.email ? ' We\'ll reply to <b>' + esc(data.email) + '</b> within ' + esc(CFG.replyTime) + '.' : '') + '</p>' +
+      '<dl class="jrx-summary">' +
+      row('Manufacturing node', esc(node)) +
+      (s.dosage ? row('Dosage form', esc(s.dosage)) : '') +
+      (s.cert ? row('Certification', esc(s.cert)) : '') +
+      (qty ? row('Target quantity', fmt(qty) + ' ' + esc(unit) + (s.moq ? '<span class="jrx-pill ' + (below ? 'jrx-pill-warn' : 'jrx-pill-ok') + '">' + (below ? 'Below MOQ · flagged for review' : 'Meets MOQ') + '</span>' : '')) : '') +
+      row('Submitted', esc(when)) +
+      (res && res.rfq_id ? row('Reference', '#' + esc(res.rfq_id)) : '') +
+      '</dl>' +
+      '<p class="jrx-eyebrow jrx-next-t">What happens next</p>' +
+      '<ol class="jrx-timeline">' +
+      step('is-done', 'Request received', 'Logged against ' + esc(node) + ' just now') +
+      step('is-now', 'Sourcing review', 'A sourcing manager checks capacity and MOQ fit · within ' + esc(CFG.replyTime)) +
+      step('', 'NDA &amp; manufacturer disclosure', 'Sign a mutual NDA to see the plant name, licence and audit reports') +
+      step('', 'Formal quote &amp; samples', 'Pricing, lead times and a sample batch schedule') +
+      '</ol>' +
+      '<div class="jrx-actions">' +
+      '<a class="jrx-btn jrx-btn-ghost" href="' + esc(CFG.catalogUrl) + '"' + (onCatalog ? ' data-jrx-close' : '') + '>Browse other nodes</a>' +
+      '<button type="button" class="jrx-btn" data-jrx-close>Done</button>' +
+      '</div></div>';
+    modal.classList.add('jrx-done');
+    modal.scrollTop = 0;
+    var done = modal.querySelector('.jrx-actions button');
+    if (done) done.focus({ preventScroll: true });
+    try { w.dispatchEvent(new CustomEvent('jrx:rfq-sent', { detail: data })); } catch (e) { /* old browsers */ }
   }
 
   // ---------------------------------------------------------------- transport
@@ -296,7 +510,7 @@
             w.dispatchEvent(new CustomEvent('jrx:rfq-logged', { detail: list[0] }));
           } catch (e) { /* storage blocked */ }
           resolve({ status: 'success', rfq_id: id });
-        }, 500);
+        }, 700);
       });
     }
     if (!CFG.endpoint) return Promise.reject(new Error('RFQ endpoint not configured'));
@@ -332,7 +546,8 @@
     if (e.stopImmediatePropagation) e.stopImmediatePropagation();
     var node = btn.getAttribute('data-node');
     var container = btn.closest('[data-jrx-rfq]') || btn.parentElement;
-    openModal(node, moqFrom(container));
+    var specs = parseSpecs(container, node);
+    openModal(node, moqFrom(container), specs && specs.moq ? specs : null);
   }
 
   var scheduled = false;
@@ -351,7 +566,8 @@
     });
     try { processPage(); } catch (err) { log(err); }
     new MutationObserver(schedule).observe(d.body, { childList: true, subtree: true });
-    w.JollyRxRFQ = { open: openModal, refresh: processPage, config: CFG };
+    API.open = openModal;
+    API.refresh = processPage;
     log('ready', CFG.mode);
   }
 

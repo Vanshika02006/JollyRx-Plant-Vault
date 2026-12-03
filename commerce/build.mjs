@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
 const css = readFileSync(join(here, 'rfq-widget.css'), 'utf8');
-const js = readFileSync(join(here, 'rfq-widget.js'), 'utf8');
+const js = readFileSync(join(here, 'rfq-widget.js'), 'utf8') + '\n' + readFileSync(join(here, 'jrx-experience.js'), 'utf8');
 const cfg = JSON.parse(readFileSync(join(here, 'config.json'), 'utf8'));
 
 if (cfg.mode === 'api' && /PASTE_/.test(cfg.endpoint)) {
